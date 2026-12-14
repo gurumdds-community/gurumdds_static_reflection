@@ -1,0 +1,10 @@
+목적 : DDS IDL을 C++26 static reflection / annotation 문법으로 구현
+
+구현 :
+- primitive type, enum, static array, nested struct
+- key, id, final, appendable, mutable, DDS type <- (annotation 활용)
+- bounded string, sequnece, optional, external
+- union, 상속, alias
+(후순위)
+- 재귀 타입, 스키마 진화
+

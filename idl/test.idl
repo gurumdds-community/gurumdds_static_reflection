@@ -1,0 +1,234 @@
+// DDS topic type examples for comparing C and C++ mappings.
+// Define DDS_LAB_RTI for rtiddsgen 3.1.2.
+// Define one DDS_LAB_PROBE_* macro at a time to try additional IDL syntax.
+#ifndef DDS_LAB_TYPES_IDL
+#define DDS_LAB_TYPES_IDL
+
+module DdsLab {
+  const unsigned long SIDE = 2 + 1;
+  const unsigned long CAPACITY = (1 << 3) | 1;
+  const double SCALE = 1.25e-2;
+  const char SEPARATOR = '\t';
+  const boolean ENABLED = 1;
+  const string LAB_NAME = "DDS";
+
+  typedef unsigned long long DeviceId;
+  typedef string<24> Label;
+  typedef long Row[SIDE];
+  typedef float Matrix[SIDE][2];
+  typedef sequence<octet> Bytes;
+  typedef sequence<Label, CAPACITY> Labels;
+  typedef sequence<short, 4> SampleRow;
+  typedef sequence<SampleRow, 3> Samples;
+
+  @bit_bound(32)
+  enum State {
+    IDLE,
+    @value(1) RUNNING,
+    @value(2) FAILED
+  };
+
+  @final @nested
+  struct Point {
+    double x, y, z;
+  };
+
+  @final @nested
+  struct Scalars {
+    boolean enabled;
+    char marker;
+    octet raw_byte;
+    short signed_short;
+    unsigned short unsigned_short;
+    long signed_long;
+    unsigned long unsigned_long;
+    long long signed_long_long;
+    unsigned long long unsigned_long_long;
+    float reading;
+    double estimate;
+  };
+
+  @final @nested
+  union Value switch (State) {
+    case IDLE: boolean idle_value;
+    case RUNNING: Point position;
+    default: Label error_text;
+  };
+
+  @final @nested
+  union MultiCase switch (short) {
+    case 0:
+    case 1: long count;
+    case 2: Row row_value;
+  };
+
+  @final @nested
+  union Toggle switch (boolean) {
+    case 1: double amount;
+    case 0: octet code;
+  };
+
+  @mutable @nested @autoid(HASH)
+  struct Base {
+    DeviceId device;
+  };
+
+  @mutable @nested @autoid(HASH)
+  struct Derived : Base {
+    Point center;
+  };
+};
+
+module DdsLab {
+  module Messages {
+    #ifndef DDS_LAB_RTI
+    @topic
+#endif
+    @mutable @autoid(SEQUENTIAL)
+    // Explicit member IDs keep the generated metadata easy to compare.
+    struct Payload {
+      @id(10) @key ::DdsLab::DeviceId device;
+      @id(11) @key ::DdsLab::Label channel;
+      @id(20) @optional long quality;
+      @id(21) @external ::DdsLab::Point ext_point;
+      #ifndef DDS_LAB_RTI
+      @must_understand
+#endif
+      @id(22) ::DdsLab::State state;
+      @id(23) ::DdsLab::Scalars scalars;
+      @id(24) ::DdsLab::Value value;
+      @id(25) ::DdsLab::MultiCase multi_case;
+      @id(26) ::DdsLab::Toggle toggle;
+      @id(27) ::DdsLab::Derived detail;
+      @id(28) string note;
+      @id(29) ::DdsLab::Label fixed_label;
+      @id(30) ::DdsLab::Bytes bytes;
+      @id(31) ::DdsLab::Labels labels;
+      @id(32) ::DdsLab::Samples samples;
+      @id(33) ::DdsLab::Matrix matrix;
+      @id(34) ::DdsLab::Point trail[2];
+      @id(35) sequence<::DdsLab::Point, 4> waypoints;
+    };
+  };
+};
+
+module DdsLab {
+  @appendable
+  struct Revision {
+    unsigned long major_version;
+    unsigned long minor_version;
+  };
+
+#ifdef DDS_LAB_PROBE_INT_WIDTHS
+  struct ExplicitWidths {
+    int8 signed_8;
+    uint8 unsigned_8;
+    int16 signed_16;
+    uint16 unsigned_16;
+    int32 signed_32;
+    uint32 unsigned_32;
+    int64 signed_64;
+    uint64 unsigned_64;
+  };
+#endif
+
+#ifdef DDS_LAB_PROBE_BITMASK
+  @bit_bound(16)
+  bitmask Permissions {
+    @position(0) CAN_READ,
+    @position(3) CAN_WRITE,
+    @position(12) CAN_ADMIN
+  };
+  struct BitmaskSample {
+    Permissions permissions;
+  };
+#endif
+
+#ifdef DDS_LAB_PROBE_BITSET
+  bitset PackedHeader {
+    bitfield<3> priority;
+    bitfield<2>;
+    bitfield<1, boolean> urgent;
+  };
+  bitset ExtendedHeader : PackedHeader {
+    bitfield<10, unsigned short> packet_kind;
+  };
+  struct BitsetSample {
+    ExtendedHeader header;
+  };
+#endif
+
+#ifdef DDS_LAB_PROBE_MAP
+  typedef map<long, Point> PointIndex;
+  typedef map<Label, Point, CAPACITY> BoundedPointIndex;
+  struct MapSample {
+    PointIndex index;
+    BoundedPointIndex named_points;
+  };
+#endif
+
+#ifdef DDS_LAB_PROBE_WIDE
+  struct WideSample {
+    wchar symbol;
+    wstring text;
+    wstring<32> short_text;
+  };
+#endif
+
+#ifdef DDS_LAB_PROBE_LONG_DOUBLE
+  struct PrecisionSample {
+    long double precise_value;
+  };
+#endif
+
+#ifdef DDS_LAB_PROBE_FIXED
+  typedef fixed<12, 2> Money;
+  const fixed UNIT_PRICE = 19.95D;
+  struct FixedSample {
+    Money total;
+  };
+#endif
+
+#ifdef DDS_LAB_PROBE_RECURSION
+  struct Node;
+  typedef sequence<Node, 4> Children;
+  struct Node {
+    long node_id;
+    Children children;
+  };
+#endif
+
+#ifdef DDS_LAB_PROBE_ENUM_ANNOTATIONS
+  @bit_bound(8)
+  enum SmallState {
+    @value(0) UNKNOWN,
+    @value(4) READY,
+    @default_literal @value(7) OFFLINE
+  };
+  struct EnumSample {
+    SmallState state;
+  };
+#endif
+
+#ifdef DDS_LAB_PROBE_CUSTOM_ANNOTATION
+  @annotation Units {
+    string symbol default "m";
+  };
+  struct AnnotatedSample {
+    @Units(symbol="m/s") double speed;
+    @Units double distance;
+  };
+#endif
+
+#ifdef DDS_LAB_PROBE_MEMBER_ANNOTATIONS
+  @mutable @autoid(HASH)
+  struct MemberPolicies {
+    @hashid("original_label") string<32> renamed_label;
+    @try_construct(TRIM) string<16> short_label;
+    @default(5) @range(min=0, max=10) long level;
+  };
+#endif
+};
+
+#endif
+
